@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام الدخول الآمن</title>
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- تعيين خط Inter -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* تصميم للزرار المعطل */
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-4">
+
+    <div id="app" class="max-w-md w-full">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-full mb-4">
+                <!-- Shield Icon (Shield) - Lucide equivalent using SVG -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-8 h-8 text-white"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h1 class="text-3xl font-bold text-white mb-2">نظام الدخول</h1>
+        </div>
+
+        <!-- Access Form -->
+        <div id="access-form" class="bg-slate-800 rounded-lg shadow-xl p-8 border border-slate-700">
+            <div class="space-y-6">
+                <div>
+                    <label for="email-input" class="block text-sm font-medium text-slate-300 mb-2">
+                        البريد الإلكتروني
+                    </label>
+                    <input
+                        type="email"
+                        id="email-input"
+                        class="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-right"
+                        placeholder="أدخل البريد الإلكتروني"
+                    />
+                </div>
+
+                <div>
+                    <label for="code-input" class="block text-sm font-medium text-slate-300 mb-2">
+                        كود الوصول
+                    </label>
+                    <input
+                        type="text"
+                        id="code-input"
+                        class="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-right"
+                        placeholder="أدخل كود الوصول"
+                    />
+                </div>
+
+                <button
+                    id="access-button"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition-colors"
+                >
+                    طلب الدخول
+                </button>
+            </div>
+        </div>
+
+        <!-- Alert Display (Initially Hidden) -->
+        <div id="alert-display" class="bg-slate-800 rounded-lg shadow-xl p-8 border border-slate-700 hidden">
+            <div id="alert-box" class="rounded-lg p-6 mb-6">
+                <div class="flex flex-col items-center text-white">
+                    <div id="alert-icon-container">
+                        <!-- Dynamic Icon goes here -->
+                    </div>
+                    <h2 id="alert-title" class="text-2xl font-bold mt-4 mb-2"></h2>
+                    <p id="alert-message" class="text-center opacity-90"></p>
+                </div>
+            </div>
+
+            <div class="space-y-3 mb-6">
+                <div class="bg-slate-700 rounded-lg p-3">
+                    <p class="text-xs text-slate-400 mb-1">Timestamp</p>
+                    <p id="timestamp-info" class="text-white font-mono text-sm"></p>
+                </div>
+                <div class="bg-slate-700 rounded-lg p-3">
+                    <p class="text-xs text-slate-400 mb-1">Email Attempt</p>
+                    <p id="email-info" class="text-white font-mono text-sm break-all text-right"></p>
+                </div>
+                <div class="bg-slate-700 rounded-lg p-3">
+                    <p class="text-xs text-slate-400 mb-1">Device Information</p>
+                    <p id="device-info" class="text-white font-mono text-xs break-all text-right"></p>
+                </div>
+            </div>
+
+            <div id="security-note" class="rounded-lg p-4 mb-4">
+                <p id="note-text" class="text-sm text-center"></p>
+            </div>
+
+            <button
+                id="retry-button"
+                class="w-full bg-slate-700 hover:bg-slate-600 text-white font-semibold py-3 rounded-lg transition-colors"
+            >
+                المحاولة مرة أخرى
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // State variables (equivalent to React's useState)
+        let accessAttempt = null;
+        let alertLevel = null;
+        let userInfo = {
+            email: '',
+            accessCode: '',
+            deviceInfo: ''
+        };
+        let isVerifying = false;
+
+        // Constants
+        const AUTHORIZED_CODE = 'Salwan';
+
+        // DOM elements
+        const formDiv = document.getElementById('access-form');
+        const alertDiv = document.getElementById('alert-display');
+        const emailInput = document.getElementById('email-input');
+        const codeInput = document.getElementById('code-input');
+        const accessButton = document.getElementById('access-button');
+        const retryButton = document.getElementById('retry-button');
+        const alertBox = document.getElementById('alert-box');
+        const alertIconContainer = document.getElementById('alert-icon-container');
+        const alertTitle = document.getElementById('alert-title');
+        const alertMessage = document.getElementById('alert-message');
+        const timestampInfo = document.getElementById('timestamp-info');
+        const emailInfo = document.getElementById('email-info');
+        const deviceInfoElement = document.getElementById('device-info');
+        const securityNoteDiv = document.getElementById('security-note');
+        const noteText = document.getElementById('note-text');
+
+        // --- Utility Functions ---
+
+        // Check if email ends with 71 before .com (Case Insensitive)
+        const isAuthorizedEmail = (email) => {
+            const regex = /71\.com$/i;
+            return regex.test(email);
+        };
+
+        // Lucide Icon SVGs (as in the React code)
+        const icons = {
+            shield: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-16 h-16"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+            check: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-16 h-16"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>',
+            alert: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-16 h-16"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>',
+            x: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-16 h-16"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'
+        };
+
+        const analyzeAccess = (email, code) => {
+            const emailEndsCorrectly = isAuthorizedEmail(email);
+            const codeIsCorrect = code === AUTHORIZED_CODE;
+
+            // Green: Both email and code are correct
+            if (emailEndsCorrectly && codeIsCorrect) {
+                return { level: 'green', title: 'Access Granted', message: 'تم منح الوصول - مستخدم مصرح له' };
+            }
+
+            // Yellow: Correct email but wrong code
+            if (emailEndsCorrectly && !codeIsCorrect) {
+                return { 
+                    level: 'yellow', 
+                    title: 'Suspicious Activity',
+                    message: 'نشاط مشبوه - البريد الإلكتروني صحيح لكن كود الوصول خاطئ' 
+                };
+            }
+
+            // Red: Wrong email (with or without correct code)
+            return { 
+                level: 'red', 
+                title: 'Security Breach',
+                message: 'خرق أمني - البريد الإلكتروني خاطئ' 
+            };
+        };
+
+        const updateUI = () => {
+            if (!accessAttempt) {
+                formDiv.classList.remove('hidden');
+                alertDiv.classList.add('hidden');
+                accessButton.textContent = isVerifying ? 'جاري التحقق...' : 'طلب الدخول';
+                accessButton.disabled = isVerifying || !userInfo.email || !userInfo.accessCode;
+            } else {
+                formDiv.classList.add('hidden');
+                alertDiv.classList.remove('hidden');
+
+                // Update Alert Box Styling
+                let colorClass, iconHtml, noteBg, noteTextClass, noteMessage;
+
+                switch(alertLevel) {
+                    case 'green':
+                        colorClass = 'bg-green-500';
+                        iconHtml = icons.check;
+                        noteBg = 'bg-green-900 border border-green-700';
+                        noteTextClass = 'text-green-100';
+                        noteMessage = '✓ يمكنك المتابعة إلى المورد المحمي';
+                        break;
+                    case 'yellow':
+                        colorClass = 'bg-yellow-500';
+                        iconHtml = icons.alert;
+                        noteBg = 'bg-yellow-900 border border-yellow-700';
+                        noteTextClass = 'text-yellow-100';
+                        noteMessage = '⚠️ تم إخطار فريق الأمان للمراجعة';
+                        break;
+                    case 'red':
+                    default:
+                        colorClass = 'bg-red-500';
+                        iconHtml = icons.x;
+                        noteBg = 'bg-red-900 border border-red-700';
+                        noteTextClass = 'text-red-100';
+                        noteMessage = '🚨 تم رفض الوصول. تم تنبيه فريق الأمان فوراً';
+                        break;
+                }
+
+                alertBox.className = `rounded-lg p-6 mb-6 ${colorClass}`;
+                alertIconContainer.innerHTML = iconHtml;
+                alertTitle.textContent = accessAttempt.title;
+                alertMessage.textContent = accessAttempt.result;
+
+                // Update Info Display
+                timestampInfo.textContent = accessAttempt.timestamp;
+                emailInfo.textContent = accessAttempt.email;
+                deviceInfoElement.textContent = accessAttempt.device;
+                
+                // Update Security Note
+                securityNoteDiv.className = `rounded-lg p-4 mb-4 ${noteBg}`;
+                noteText.className = `${noteTextClass} text-sm text-center`;
+                noteText.textContent = noteMessage;
+            }
+        };
+
+        const handleAccessRequest = () => {
+            if (!userInfo.email || !userInfo.accessCode || isVerifying) return;
+            
+            isVerifying = true;
+            updateUI(); // Show 'جاري التحقق...'
+
+            setTimeout(() => {
+                const result = analyzeAccess(userInfo.email, userInfo.accessCode);
+                
+                alertLevel = result.level;
+                accessAttempt = {
+                    timestamp: new Date().toLocaleString(),
+                    email: userInfo.email,
+                    device: userInfo.deviceInfo,
+                    result: result.message,
+                    title: result.title
+                };
+                
+                isVerifying = false;
+                
+                // Log to console (as in the original React component)
+                console.log('Security Alert:', {
+                    level: result.level,
+                    attempt: accessAttempt,
+                    timestamp: new Date().toISOString()
+                });
+
+                updateUI(); // Show results
+            }, 1500); // 1.5 second delay for verification simulation
+        };
+
+        const handleRetry = () => {
+            accessAttempt = null;
+            alertLevel = null;
+            userInfo.email = '';
+            userInfo.accessCode = '';
+            emailInput.value = '';
+            codeInput.value = '';
+            updateUI();
+        };
+
+        // --- Initialization and Event Listeners ---
+
+        const initialize = () => {
+            // 1. Collect basic device info on load
+            userInfo.deviceInfo = `${navigator.platform} - ${navigator.userAgent.substring(0, 50)}...`;
+            deviceInfoElement.textContent = userInfo.deviceInfo; // Pre-fill info box (though currently hidden)
+
+            // 2. Set up input listeners to update state (userInfo)
+            emailInput.addEventListener('input', (e) => {
+                userInfo.email = e.target.value;
+                updateUI();
+            });
+            codeInput.addEventListener('input', (e) => {
+                userInfo.accessCode = e.target.value;
+                updateUI();
+            });
+
+            // 3. Set up button listeners
+            accessButton.addEventListener('click', handleAccessRequest);
+            retryButton.addEventListener('click', handleRetry);
+
+            // Initial UI rendering
+            updateUI();
+        };
+
+        // Ensure initialization runs after DOM load
+        window.onload = initialize;
+    </script>
+</body>
+</html>
